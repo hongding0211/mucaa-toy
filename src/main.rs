@@ -1070,7 +1070,10 @@ fn code_text_editor_style(theme: &Theme, status: text_editor::Status) -> text_ed
     let palette = Palette::for_theme(theme);
     let focused = matches!(status, text_editor::Status::Focused);
     text_editor::Style {
-        background: palette.editor.into(),
+        // The outer editor container owns the rounded background and border.
+        // Keep the inner text editor transparent so it cannot paint a square strip
+        // over the shell's bottom edge.
+        background: Color::TRANSPARENT.into(),
         border: border::rounded(0).width(0).color(Color::TRANSPARENT),
         icon: palette.muted,
         placeholder: palette.dim,
