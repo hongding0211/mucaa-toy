@@ -632,7 +632,8 @@ impl App {
             .style(editor_shell_style)
         ]
         .spacing(7)
-        .height(Length::FillPortion(7));
+        .height(Length::Fill)
+        .width(Length::FillPortion(1));
 
         let output = column![
             section_header("Output", palette, Some("Read-only")),
@@ -645,7 +646,13 @@ impl App {
             .style(output_style)
         ]
         .spacing(7)
-        .height(Length::FillPortion(5));
+        .height(Length::Fill)
+        .width(Length::FillPortion(1));
+
+        let workbench = row![editor, output]
+            .spacing(14)
+            .height(Length::Fill)
+            .width(Length::Fill);
 
         let primary_actions = row![
             button(text("Paste").size(15))
@@ -689,8 +696,7 @@ impl App {
         container(
             column![
                 header,
-                editor,
-                output,
+                workbench,
                 column![primary_actions, secondary_actions].spacing(8)
             ]
             .spacing(13)
