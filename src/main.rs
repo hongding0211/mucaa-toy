@@ -707,53 +707,44 @@ impl App {
             .height(Length::Fill)
             .width(Length::Fill);
 
-        let primary_actions = row![
-            button(text("Paste").size(15))
-                .padding([10, 16])
+        let actions = row![
+            button(text("⌘V Paste").size(12))
+                .padding([6, 10])
                 .style(secondary_button_style)
                 .on_press(Message::PasteFromClipboard),
-            button(text("Copy Output").size(15))
-                .padding([10, 18])
+            button(text("⧉ Copy Output").size(12))
+                .padding([6, 11])
                 .style(primary_button_style)
                 .on_press(Message::CopyOutput),
+            button(text("⧉ Copy Input").size(12))
+                .padding([6, 10])
+                .style(quiet_button_style)
+                .on_press(Message::CopyInput),
+            button(text("↔ Swap").size(12))
+                .padding([6, 10])
+                .style(quiet_button_style)
+                .on_press(Message::SwapInputOutput),
+            button(text("◐ Sample").size(12))
+                .padding([6, 10])
+                .style(quiet_button_style)
+                .on_press(Message::LoadSample),
+            button(text("× Clear").size(12))
+                .padding([6, 10])
+                .style(quiet_button_style)
+                .on_press(Message::Clear),
             Space::with_width(Length::Fill),
-            button(text(run_label).size(13))
-                .padding([7, 12])
+            button(text(format!("↵ {run_label}")).size(12))
+                .padding([6, 10])
                 .style(quiet_button_style)
                 .on_press(Message::Run),
         ]
-        .spacing(10)
-        .align_y(iced::Alignment::Center);
-
-        let secondary_actions = row![
-            button(text("Copy Input").size(13))
-                .padding([7, 12])
-                .style(quiet_button_style)
-                .on_press(Message::CopyInput),
-            button(text("Swap").size(13))
-                .padding([7, 12])
-                .style(quiet_button_style)
-                .on_press(Message::SwapInputOutput),
-            button(text("Sample").size(13))
-                .padding([7, 12])
-                .style(quiet_button_style)
-                .on_press(Message::LoadSample),
-            button(text("Clear").size(13))
-                .padding([7, 12])
-                .style(quiet_button_style)
-                .on_press(Message::Clear),
-        ]
-        .spacing(8)
+        .spacing(7)
         .align_y(iced::Alignment::Center);
 
         container(
-            column![
-                header,
-                workbench,
-                column![primary_actions, secondary_actions].spacing(8)
-            ]
-            .spacing(13)
-            .height(Length::Fill),
+            column![header, actions, workbench]
+                .spacing(11)
+                .height(Length::Fill),
         )
         .padding(20)
         .width(Length::Fill)
