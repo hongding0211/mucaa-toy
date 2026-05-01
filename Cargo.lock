@@ -2050,6 +2050,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "234cf4f4a04dc1f57e24b96cc0cd600cf2af460d4161ac5ecdd0af8e1f3b2a38"
 
 [[package]]
+name = "lucide-icons"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "23e4d7bc2544efdb4e5382c77f751b3349abbada35cdba947636fe775cd4a098"
+dependencies = [
+ "iced",
+]
+
+[[package]]
 name = "malloc_buf"
 version = "0.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2134,6 +2143,7 @@ dependencies = [
  "base64",
  "chrono",
  "iced",
+ "lucide-icons",
  "md-5",
  "qrcode",
  "rand 0.8.6",

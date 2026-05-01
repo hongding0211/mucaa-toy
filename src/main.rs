@@ -3,6 +3,7 @@ use iced::widget::{
     button, column, container, row, scrollable, text, text_editor, text_input, Space,
 };
 use iced::{application, clipboard, Color, Element, Length, Settings, Size, Task, Theme};
+use lucide_icons::{Icon, LUCIDE_FONT_BYTES};
 use mucaas_toys::tools;
 use std::fmt;
 
@@ -11,6 +12,7 @@ fn main() -> iced::Result {
         .theme(App::theme)
         .settings(Settings {
             antialiasing: true,
+            fonts: vec![LUCIDE_FONT_BYTES.into()],
             ..Settings::default()
         })
         .window_size(Size::new(1348.0, 920.0))
@@ -708,35 +710,55 @@ impl App {
             .width(Length::Fill);
 
         let actions = row![
-            button(text("⌘V Paste").size(12))
-                .padding([6, 10])
-                .style(secondary_button_style)
-                .on_press(Message::PasteFromClipboard),
-            button(text("⧉ Copy Output").size(12))
+            button(action_button_label(
+                Icon::ClipboardPaste,
+                "Paste",
+                palette.text_soft
+            ))
+            .padding([6, 10])
+            .style(secondary_button_style)
+            .on_press(Message::PasteFromClipboard),
+            button(action_button_label(Icon::Copy, "Copy Output", Color::WHITE))
                 .padding([6, 11])
                 .style(primary_button_style)
                 .on_press(Message::CopyOutput),
-            button(text("⧉ Copy Input").size(12))
-                .padding([6, 10])
-                .style(quiet_button_style)
-                .on_press(Message::CopyInput),
-            button(text("↔ Swap").size(12))
-                .padding([6, 10])
-                .style(quiet_button_style)
-                .on_press(Message::SwapInputOutput),
-            button(text("◐ Sample").size(12))
-                .padding([6, 10])
-                .style(quiet_button_style)
-                .on_press(Message::LoadSample),
-            button(text("× Clear").size(12))
+            button(action_button_label(
+                Icon::Copy,
+                "Copy Input",
+                palette.text_soft
+            ))
+            .padding([6, 10])
+            .style(quiet_button_style)
+            .on_press(Message::CopyInput),
+            button(action_button_label(
+                Icon::ArrowLeftRight,
+                "Swap",
+                palette.text_soft
+            ))
+            .padding([6, 10])
+            .style(quiet_button_style)
+            .on_press(Message::SwapInputOutput),
+            button(action_button_label(
+                Icon::Sparkles,
+                "Sample",
+                palette.text_soft
+            ))
+            .padding([6, 10])
+            .style(quiet_button_style)
+            .on_press(Message::LoadSample),
+            button(action_button_label(Icon::X, "Clear", palette.text_soft))
                 .padding([6, 10])
                 .style(quiet_button_style)
                 .on_press(Message::Clear),
             Space::with_width(Length::Fill),
-            button(text(format!("↵ {run_label}")).size(12))
-                .padding([6, 10])
-                .style(quiet_button_style)
-                .on_press(Message::Run),
+            button(action_button_label(
+                Icon::CirclePlay,
+                run_label,
+                palette.text_soft
+            ))
+            .padding([6, 10])
+            .style(quiet_button_style)
+            .on_press(Message::Run),
         ]
         .spacing(7)
         .align_y(iced::Alignment::Center);
@@ -882,58 +904,82 @@ fn line_number_gutter<'a>(line_count: usize, palette: Palette) -> Element<'a, Me
     .into()
 }
 
-fn tool_icon_chip(tool: Tool, selected: bool) -> Element<'static, Message> {
-    let label = tool_icon_label(tool);
-    container(
-        text(label)
-            .size(if label.len() > 2 { 9 } else { 10 })
-            .font(iced::Font::MONOSPACE),
-    )
-    .width(Length::Fixed(25.0))
-    .height(Length::Fixed(22.0))
-    .align_x(iced::alignment::Horizontal::Center)
-    .align_y(iced::alignment::Vertical::Center)
-    .style(move |theme| icon_chip_style(theme, selected, tool.category()))
+fn lucide_icon<'a>(icon: Icon, size: u16, color: Color) -> iced::widget::Text<'a> {
+    iced::widget::Text::from(icon).size(size).color(color)
+}
+
+fn action_button_label<'a>(icon: Icon, label: &'a str, color: Color) -> Element<'a, Message> {
+    row![
+        lucide_icon(icon, 13, color),
+        text(label).size(12).color(color)
+    ]
+    .spacing(6)
+    .align_y(iced::Alignment::Center)
     .into()
 }
 
-fn tool_icon_label(tool: Tool) -> &'static str {
+fn tool_icon_chip(tool: Tool, selected: bool) -> Element<'static, Message> {
+    let color = if selected {
+        Color::WHITE
+    } else {
+        tool_icon_color(tool.category())
+    };
+
+    container(lucide_icon(tool_icon(tool), 13, color))
+        .width(Length::Fixed(25.0))
+        .height(Length::Fixed(22.0))
+        .align_x(iced::alignment::Horizontal::Center)
+        .align_y(iced::alignment::Vertical::Center)
+        .style(move |theme| icon_chip_style(theme, selected, tool.category()))
+        .into()
+}
+
+fn tool_icon(tool: Tool) -> Icon {
     match tool {
-        Tool::JsonFormat | Tool::JsonMinify => "{}",
-        Tool::XmlBeautify | Tool::XmlMinify => "<>",
-        Tool::SqlFormatter => "SQL",
-        Tool::CssMinify => "CSS",
-        Tool::JsMinify => "JS",
+        Tool::JsonFormat | Tool::JsonMinify => Icon::Braces,
+        Tool::XmlBeautify | Tool::XmlMinify => Icon::Code,
+        Tool::SqlFormatter => Icon::Database,
+        Tool::CssMinify => Icon::Palette,
+        Tool::JsMinify => Icon::FileCode,
         Tool::HtmlMinify | Tool::HtmlToJsx | Tool::HtmlEntityEncode | Tool::HtmlEntityDecode => {
-            "HTML"
+            Icon::Code
         }
-        Tool::YamlToJson | Tool::JsonToYaml => "YML",
-        Tool::QueryToJson => "?=",
-        Tool::UrlParser | Tool::UrlEncode | Tool::UrlDecode => "URL",
-        Tool::NumberBase => "123",
-        Tool::JsonToCsv | Tool::CsvToJson => "CSV",
-        Tool::StringCase | Tool::Slugify | Tool::StringInspector => "Aa",
-        Tool::LineSortDedupe => "≡",
-        Tool::JsonStringEscape | Tool::JsonStringUnescape => "\"\\",
-        Tool::Base64Encode | Tool::Base64Decode | Tool::Base64ImageInfo => "64",
-        Tool::BasicAuthEncode | Tool::BasicAuthDecode => "BA",
-        Tool::BackslashEscape | Tool::BackslashUnescape => "\\",
-        Tool::HexToAscii | Tool::AsciiToHex => "0x",
-        Tool::SvgToCssDataUri => "SVG",
-        Tool::MimeLookup => "MIME",
-        Tool::CertificateDecoder => "CRT",
-        Tool::UuidUlidInspector | Tool::UuidGenerator => "ID",
-        Tool::JwtDebugger => "JWT",
-        Tool::UnixTime => "T",
-        Tool::RegexTester => ".*",
-        Tool::TextDiff => "±",
-        Tool::MarkdownPreview => "MD",
-        Tool::CronParser => "⏱",
-        Tool::ColorConverter => "◐",
-        Tool::HashGenerator => "#",
-        Tool::RandomString => "RND",
-        Tool::LoremIpsum => "¶",
-        Tool::QrGenerator => "QR",
+        Tool::YamlToJson | Tool::JsonToYaml => Icon::Brackets,
+        Tool::QueryToJson => Icon::ListFilter,
+        Tool::UrlParser | Tool::UrlEncode | Tool::UrlDecode => Icon::Link,
+        Tool::NumberBase | Tool::HexToAscii | Tool::AsciiToHex => Icon::Binary,
+        Tool::JsonToCsv | Tool::CsvToJson => Icon::Table2,
+        Tool::StringCase | Tool::Slugify | Tool::StringInspector => Icon::CaseSensitive,
+        Tool::LineSortDedupe => Icon::ListOrdered,
+        Tool::JsonStringEscape | Tool::JsonStringUnescape => Icon::Quote,
+        Tool::Base64Encode | Tool::Base64Decode | Tool::Base64ImageInfo => Icon::Binary,
+        Tool::BasicAuthEncode | Tool::BasicAuthDecode => Icon::KeyRound,
+        Tool::BackslashEscape | Tool::BackslashUnescape => Icon::Regex,
+        Tool::SvgToCssDataUri => Icon::Shapes,
+        Tool::MimeLookup => Icon::FileType,
+        Tool::CertificateDecoder => Icon::BadgeCheck,
+        Tool::UuidUlidInspector | Tool::UuidGenerator => Icon::Fingerprint,
+        Tool::JwtDebugger => Icon::ShieldCheck,
+        Tool::UnixTime => Icon::Clock,
+        Tool::RegexTester => Icon::Regex,
+        Tool::TextDiff => Icon::Diff,
+        Tool::MarkdownPreview => Icon::FileText,
+        Tool::CronParser => Icon::CalendarClock,
+        Tool::ColorConverter => Icon::SwatchBook,
+        Tool::HashGenerator => Icon::Hash,
+        Tool::RandomString => Icon::Shuffle,
+        Tool::LoremIpsum => Icon::Pilcrow,
+        Tool::QrGenerator => Icon::QrCode,
+    }
+}
+
+fn tool_icon_color(category: &str) -> Color {
+    match category {
+        "Format, Validate, Minify" => Color::from_rgb8(0, 122, 255),
+        "Data Converter" => Color::from_rgb8(40, 180, 99),
+        "Inspect, Preview, Debug" => Color::from_rgb8(35, 174, 230),
+        "Generators" => Color::from_rgb8(235, 136, 0),
+        _ => Color::from_rgb8(110, 118, 128),
     }
 }
 
