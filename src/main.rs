@@ -330,6 +330,7 @@ enum Message {
     ToolSelected(Tool),
     SearchChanged(String),
     InputEdited(text_editor::Action),
+    OutputFocused(text_editor::Action),
     Run,
     Clear,
     LoadSample,
@@ -395,6 +396,7 @@ struct App {
     search: String,
     input: text_editor::Content,
     output: String,
+    output_content: text_editor::Content,
     theme: Theme,
 }
 
@@ -405,6 +407,7 @@ impl Default for App {
             search: String::new(),
             input: text_editor::Content::with_text(SAMPLE_JSON),
             output: String::new(),
+            output_content: text_editor::Content::new(),
             theme: Theme::default(),
         };
         app.run_selected_tool();
@@ -429,10 +432,15 @@ impl App {
                 self.input.perform(action);
                 self.run_selected_tool();
             }
+            Message::OutputFocused(action) => {
+                if !action.is_edit() {
+                    self.output_content.perform(action);
+                }
+            }
             Message::Run => self.run_selected_tool(),
             Message::Clear => {
                 self.input = text_editor::Content::new();
-                self.output.clear();
+                self.set_output(String::new());
             }
             Message::LoadSample => {
                 self.input = text_editor::Content::with_text(self.selected_tool.sample());
@@ -450,7 +458,7 @@ impl App {
                 if !self.output.is_empty() {
                     let old_input = self.input_text();
                     self.input = text_editor::Content::with_text(&self.output);
-                    self.output = old_input;
+                    self.set_output(old_input);
                 }
             }
             Message::PasteFromClipboard => {
@@ -636,11 +644,18 @@ impl App {
         .width(Length::FillPortion(1));
 
         let output = column![
-            section_header("Output", palette, Some("Read-only")),
-            container(scrollable(row![
+            section_header("Output", palette, None),
+            container(row![
                 line_number_gutter(self.output.lines().count().max(1), palette),
-                self.output_code_view(palette),
-            ]))
+                text_editor(&self.output_content)
+                    .height(Length::Fill)
+                    .padding([14, 16])
+                    .font(iced::Font::MONOSPACE)
+                    .size(14)
+                    .on_action(Message::OutputFocused)
+                    .placeholder("Auto-runs as you type. Results appear here.")
+                    .style(code_text_editor_style)
+            ])
             .height(Length::Fill)
             .width(Length::Fill)
             .style(output_style)
@@ -732,24 +747,9 @@ impl App {
         self.input.text()
     }
 
-    fn output_code_view(&self, palette: Palette) -> Element<'_, Message> {
-        if self.output.is_empty() {
-            return container(
-                text("Auto-runs as you type. Results appear here.")
-                    .size(14)
-                    .font(iced::Font::MONOSPACE)
-                    .color(palette.dim),
-            )
-            .padding([14, 16])
-            .width(Length::Fill)
-            .into();
-        }
-
-        let mut lines = column![].padding([14, 16]).spacing(0).width(Length::Fill);
-        for line in self.output.lines() {
-            lines = lines.push(output_line_view(line, palette));
-        }
-        lines.into()
+    fn set_output(&mut self, output: String) {
+        self.output = output;
+        self.output_content = text_editor::Content::with_text(&self.output);
     }
 
     fn run_selected_tool(&mut self) {
@@ -809,10 +809,10 @@ impl App {
         };
         match result {
             Ok(output) => {
-                self.output = output;
+                self.set_output(output);
             }
             Err(error) => {
-                self.output = error;
+                self.set_output(error);
             }
         }
     }
@@ -998,156 +998,6 @@ fn gutter_style(theme: &Theme) -> container::Style {
         border: border::rounded(0).width(0),
         ..Default::default()
     }
-}
-
-fn output_line_color(line: &str, palette: Palette) -> Color {
-    let trimmed = line.trim_start();
-    if trimmed.starts_with("Invalid JSON") || trimmed.starts_with("Error") {
-        return Color::from_rgb8(255, 69, 58);
-    }
-    if trimmed.starts_with('"') && trimmed.contains("\":") {
-        return palette.accent;
-    }
-    if trimmed == "true" || trimmed == "false" || trimmed == "null" {
-        return Color::from_rgb8(255, 149, 0);
-    }
-    if trimmed.parse::<f64>().is_ok() {
-        return Color::from_rgb8(52, 199, 89);
-    }
-    palette.text
-}
-
-fn output_line_view<'a>(line: &str, palette: Palette) -> Element<'a, Message> {
-    if line.trim_start().starts_with("Invalid JSON") || line.trim_start().starts_with("Error") {
-        return text(line.to_string())
-            .size(14)
-            .line_height(iced::widget::text::LineHeight::Relative(1.45))
-            .font(iced::Font::MONOSPACE)
-            .color(Color::from_rgb8(255, 69, 58))
-            .into();
-    }
-
-    let segments = json_line_segments(line, palette);
-    if segments.len() <= 1 {
-        return text(line.to_string())
-            .size(14)
-            .line_height(iced::widget::text::LineHeight::Relative(1.45))
-            .font(iced::Font::MONOSPACE)
-            .color(output_line_color(line, palette))
-            .into();
-    }
-
-    let mut rendered = row![].spacing(0).height(Length::Shrink);
-    for (segment, color) in segments {
-        rendered = rendered.push(
-            text(segment)
-                .size(14)
-                .line_height(iced::widget::text::LineHeight::Relative(1.45))
-                .font(iced::Font::MONOSPACE)
-                .color(color),
-        );
-    }
-    rendered.into()
-}
-
-fn json_line_segments(line: &str, palette: Palette) -> Vec<(String, Color)> {
-    let mut segments = Vec::new();
-    let chars = line.chars().collect::<Vec<_>>();
-    let mut index = 0;
-
-    while index < chars.len() {
-        let ch = chars[index];
-        if ch == '"' {
-            let start = index;
-            index += 1;
-            let mut escaped = false;
-            while index < chars.len() {
-                let current = chars[index];
-                index += 1;
-                if escaped {
-                    escaped = false;
-                    continue;
-                }
-                if current == '\\' {
-                    escaped = true;
-                } else if current == '"' {
-                    break;
-                }
-            }
-            let token = chars[start..index].iter().collect::<String>();
-            let is_key = chars[index..]
-                .iter()
-                .any(|c| !c.is_whitespace() && *c == ':');
-            segments.push((
-                token,
-                if is_key {
-                    palette.accent
-                } else {
-                    Color::from_rgb8(52, 199, 89)
-                },
-            ));
-            continue;
-        }
-
-        if ch.is_ascii_digit() || ch == '-' {
-            let start = index;
-            index += 1;
-            while index < chars.len()
-                && (chars[index].is_ascii_digit()
-                    || matches!(chars[index], '.' | 'e' | 'E' | '+' | '-'))
-            {
-                index += 1;
-            }
-            segments.push((
-                chars[start..index].iter().collect(),
-                Color::from_rgb8(255, 149, 0),
-            ));
-            continue;
-        }
-
-        let remaining = chars[index..].iter().collect::<String>();
-        if remaining.starts_with("true")
-            || remaining.starts_with("false")
-            || remaining.starts_with("null")
-        {
-            let token_len = if remaining.starts_with("false") { 5 } else { 4 };
-            segments.push((
-                chars[index..index + token_len].iter().collect(),
-                Color::from_rgb8(255, 149, 0),
-            ));
-            index += token_len;
-            continue;
-        }
-
-        let start = index;
-        index += 1;
-        while index < chars.len()
-            && chars[index] != '"'
-            && !chars[index].is_ascii_digit()
-            && chars[index] != '-'
-        {
-            let remaining = chars[index..].iter().collect::<String>();
-            if remaining.starts_with("true")
-                || remaining.starts_with("false")
-                || remaining.starts_with("null")
-            {
-                break;
-            }
-            index += 1;
-        }
-        let token = chars[start..index].iter().collect::<String>();
-        let color = if token
-            .chars()
-            .any(|c| matches!(c, '{' | '}' | '[' | ']' | ':' | ','))
-        {
-            palette.dim
-        } else {
-            palette.text
-        };
-        segments.push((token, color));
-    }
-
-    segments
 }
 
 fn search_input_style(theme: &Theme, status: text_input::Status) -> text_input::Style {
