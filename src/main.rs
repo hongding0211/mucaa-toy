@@ -236,6 +236,34 @@ impl Tool {
         }
     }
 
+    fn syntax_token(self) -> &'static str {
+        match self {
+            Tool::JsonFormat
+            | Tool::JsonMinify
+            | Tool::YamlToJson
+            | Tool::JsonToYaml
+            | Tool::QueryToJson
+            | Tool::JsonToCsv
+            | Tool::CsvToJson
+            | Tool::JsonStringEscape
+            | Tool::JsonStringUnescape
+            | Tool::Base64ImageInfo
+            | Tool::JwtDebugger => "json",
+            Tool::XmlBeautify | Tool::XmlMinify => "xml",
+            Tool::SqlFormatter => "sql",
+            Tool::CssMinify | Tool::ColorConverter => "css",
+            Tool::JsMinify => "js",
+            Tool::HtmlMinify
+            | Tool::HtmlToJsx
+            | Tool::HtmlEntityEncode
+            | Tool::HtmlEntityDecode => "html",
+            Tool::MarkdownPreview => "md",
+            Tool::SvgToCssDataUri => "svg",
+            Tool::CertificateDecoder => "pem",
+            _ => "txt",
+        }
+    }
+
     fn from_suggestion(label: &str) -> Option<Self> {
         match label {
             "JSON Format/Validate" => Some(Tool::JsonFormat),
@@ -422,6 +450,14 @@ impl App {
 
     fn palette(&self) -> Palette {
         Palette::for_theme(&self.theme)
+    }
+
+    fn syntax_theme(&self) -> iced::highlighter::Theme {
+        if matches!(self.theme, Theme::Light) {
+            iced::highlighter::Theme::InspiredGitHub
+        } else {
+            iced::highlighter::Theme::Base16Ocean
+        }
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -633,6 +669,7 @@ impl App {
                     .size(14)
                     .on_action(Message::InputEdited)
                     .placeholder("Paste input here…")
+                    .highlight(self.selected_tool.syntax_token(), self.syntax_theme())
                     .style(code_text_editor_style)
             ])
             .height(Length::Fill)
@@ -654,6 +691,7 @@ impl App {
                     .size(14)
                     .on_action(Message::OutputFocused)
                     .placeholder("Auto-runs as you type. Results appear here.")
+                    .highlight(self.selected_tool.syntax_token(), self.syntax_theme())
                     .style(code_text_editor_style)
             ])
             .height(Length::Fill)
